@@ -1,4 +1,4 @@
-import { createEngine } from './src/engine.js';
+import { createEngine, createPromptFilter } from './src/engine.js';
 import { DomFilter } from './src/dom-filter.js';
 import {
     LEGACY_KEY,
@@ -20,6 +20,7 @@ let observer = null;
 let frame = null;
 let panel = null;
 const dom = new DomFilter();
+const promptFilter = createPromptFilter();
 const pending = new Set();
 
 function getContext() {
@@ -59,10 +60,10 @@ function rootSelector() {
     return [...BASE_ROOTS, ...extra].join(',');
 }
 
-function findRoots(mes) {
+function findRoots(mes, selector) {
     let candidates;
     try {
-        candidates = [...mes.querySelectorAll(rootSelector())];
+        candidates = [...mes.querySelectorAll(selector)];
     } catch {
         // An invalid custom selector must not break the base roots.
         candidates = [...mes.querySelectorAll(BASE_ROOTS.join(','))];
@@ -79,13 +80,13 @@ function isFilterableMessage(message) {
     return true;
 }
 
-function processMessage(mes) {
+function processMessage(mes, chat, selector) {
     if (!mes.isConnected) return;
     const current = getSettings();
-    const message = getContext().chat?.[Number(mes.getAttribute('mesid'))];
+    const message = chat?.[Number(mes.getAttribute('mesid'))];
     const filter = isActive() && current.applyToDisplay && isFilterableMessage(message);
 
-    for (const root of findRoots(mes)) {
+    for (const root of findRoots(mes, selector)) {
         if (!filter) {
             dom.restore(root);
             continue;
@@ -101,9 +102,11 @@ function flush() {
     frame = null;
     const items = [...pending];
     pending.clear();
+    const chat = getContext().chat;
+    const selector = rootSelector();
     for (const mes of items) {
         try {
-            processMessage(mes);
+            processMessage(mes, chat, selector);
         } catch (error) {
             console.error(LOG_PREFIX, 'Failed to filter message', error);
         }
@@ -123,6 +126,7 @@ function queueMessagesIn(node) {
 }
 
 function onMutations(mutations) {
+    if (!isActive() || !settings.applyToDisplay) return;
     for (const mutation of mutations) {
         const target = mutation.target.nodeType === Node.ELEMENT_NODE ? mutation.target : mutation.target.parentElement;
         const mes = target?.closest?.('.mes');
@@ -147,7 +151,7 @@ function startObserver() {
     if (!chat || observer) return;
     observer = new MutationObserver(onMutations);
     observer.observe(chat, { childList: true, subtree: true, characterData: true });
-    refreshAll();
+    if (isActive() && settings.applyToDisplay) refreshAll();
 }
 
 // ---------------------------------------------------------------------------
@@ -160,12 +164,7 @@ globalThis.stFilteringInterceptor = async function stFilteringInterceptor(chat) 
     try {
         if (!settings || !isActive() || !settings.applyToPrompt || !Array.isArray(chat)) return;
         // Guard against a future SillyTavern passing the live chat objects.
-        const live = new Set(getContext().chat ?? []);
-        for (const message of chat) {
-            if (!message || typeof message.mes !== 'string' || live.has(message)) continue;
-            if (message.is_user && !settings.includeUser) continue;
-            message.mes = engine.applyMarkup(message.mes, { includeCode: settings.includeCode }).text;
-        }
+        promptFilter.filter(chat, getContext().chat ?? [], engine, settings);
     } catch (error) {
         console.error(LOG_PREFIX, 'Prompt filter failed; the prompt was sent unchanged', error);
     }
@@ -217,6 +216,7 @@ async function restoreSourceInChat() {
 
 function registerEvents() {
     const { eventSource, eventTypes } = getContext();
+    if (eventTypes.CHAT_CHANGED) eventSource.on(eventTypes.CHAT_CHANGED, promptFilter.clear);
     eventSource.on(eventTypes.MESSAGE_RECEIVED, id => filterSource(id, { redraw: true }));
     // An edit becomes the new original and is filtered again.
     eventSource.on(eventTypes.MESSAGE_EDITED, id => filterSource(id));
@@ -225,6 +225,7 @@ function registerEvents() {
 // ---------------------------------------------------------------------------
 
 function rebuild({ restoreFirst = false } = {}) {
+    promptFilter.clear();
     engine = createEngine(getSettings());
     panel?.render();
     refreshAll({ restoreFirst });

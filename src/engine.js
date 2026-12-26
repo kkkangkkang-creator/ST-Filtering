@@ -225,3 +225,35 @@ export function createEngine(settings = {}) {
         },
     });
 }
+
+// Prompt copies are rebuilt on every send. Only the exact text, code handling,
+// and compiled rule set determine the result. Keep one bounded in-memory pass.
+export function createPromptFilter() {
+    let previous = new Map(), lastEngine, lastCode;
+    function clear() {
+        previous.clear();
+        lastEngine = undefined;
+    }
+    function filter(chat, liveChat, engine, { includeCode, includeUser }) {
+        if (engine !== lastEngine || includeCode !== lastCode) clear();
+        lastEngine = engine;
+        lastCode = includeCode;
+        const live = new Set(liveChat);
+        const next = new Map();
+        let remaining = 4 * 1024 * 1024; // UTF-16 units across keys and changed values
+        for (const message of chat) {
+            if (!message || typeof message.mes !== 'string' || live.has(message)) continue;
+            if (message.is_user && !includeUser) continue;
+            const source = message.mes;
+            const result = previous.get(source) ?? next.get(source) ?? engine.applyMarkup(source, { includeCode }).text;
+            const cost = source.length + (source === result ? 0 : result.length);
+            if (next.size < 4096 && cost <= remaining && !next.has(source)) {
+                next.set(source, result);
+                remaining -= cost;
+            }
+            message.mes = result;
+        }
+        previous = next;
+    }
+    return { clear, filter };
+}
