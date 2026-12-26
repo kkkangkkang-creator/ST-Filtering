@@ -1,7 +1,6 @@
 /**
- * Optional "filter before translation" mode. Translators (LLM Translator,
- * Interpres, built-in Translate) read `message.mes` directly, so the only way
- * they see filtered text is to filter the stored message itself.
+ * Optional stored-source mode for consumers that read message.mes directly.
+ * Compatible translators can instead filter a copy at request time.
  *
  * The unfiltered text is kept next to it so it can be restored. SillyTavern
  * keeps a separate `extra` per swipe (in `swipe_info[i].extra`) and swaps it
@@ -44,6 +43,14 @@ function findRecord(message, index, text) {
     const candidates = [index === activeSwipe(message) ? message.extra?.[SOURCE_KEY] : null];
     if (index !== null) candidates.push(swipeExtra(message, index)?.[SOURCE_KEY]);
     return candidates.find(record => record && record.filtered === hash) ?? null;
+}
+
+// A second pass can cascade replacements. Only skip a source when the
+// current swipe still contains exactly the text written in stored-source mode.
+export function isFilteredSource(message) {
+    if (!message || typeof message.mes !== 'string') return false;
+    const swipe = activeSwipe(message);
+    return hasAnyRecord(message, swipe) && !!findRecord(message, swipe, message.mes);
 }
 
 function hasAnyRecord(message, index) {

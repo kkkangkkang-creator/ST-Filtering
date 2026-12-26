@@ -61,10 +61,21 @@
 }
 
 .stf-scope {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: 6px 18px;
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 0 8px;
+}
+
+.stf-scope-label { grid-column: 1 / -1; }
+.stf-scope label { min-height: 32px; word-break: keep-all; overflow-wrap: anywhere; }
+.stf { container-type: inline-size; }
+@container (max-width: 18em) {
+    .stf-scope { grid-template-columns: 1fr; }
+}
+.stf-scope input { flex: none; }
+
+@media (pointer: coarse) {
+    .stf-scope label { min-height: 44px; }
 }
 
 .stf-scope label,

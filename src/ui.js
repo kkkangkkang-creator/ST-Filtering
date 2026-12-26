@@ -13,7 +13,7 @@ const MODE_LABELS = {
 const MODE_HELP = '자동: 영문은 단어 단위, 한글·기호는 부분 일치 · 부분: 단어 안쪽까지 · 단어: 앞뒤가 다른 글자와 붙어 있으면 제외 · 정규식: 바꿀 표현에 $1 사용 가능';
 
 const OPTIONS = [
-    ['includeUser', '유저 메시지에도 적용', '내가 보낸 메시지도 화면과 AI 전송 내용에서 필터합니다.'],
+    ['includeUser', '유저 메시지에도 적용', '내가 보낸 메시지와 입력 번역에도 선택한 필터를 적용해.'],
     ['includeCode', '코드블록 안에도 적용', 'Interpres처럼 코드블록 안까지 번역하는 경우에 켭니다.'],
     ['caseSensitive', '대소문자 구분', '끄면 Very와 very를 같은 표현으로 봅니다.'],
     ['tidySpaces', '삭제 후 공백 정리', '“I like it very much.”에서 very much를 지우면 “I like it.”이 됩니다.'],
@@ -33,7 +33,8 @@ const MANAGER_HTML = `
         <span class="stf-scope-label">적용</span>
         <label><input type="checkbox" data-key="applyToDisplay"> 화면 · 번역문</label>
         <label><input type="checkbox" data-key="applyToPrompt"> AI에게 보내는 내용</label>
-        <label title="번역 확장이 읽기 전에 저장된 원문에서 지웁니다. 백업 탭에서 되돌릴 수 있습니다."><input type="checkbox" data-key="applyToSource"> 번역 전 원문</label>
+        <label title="LLM Translator에 보낼 본문과 참고 대화에 적용해. 저장된 원문은 그대로 둬."><input type="checkbox" data-key="applyToTranslation"> 번역기에 보내는 내용</label>
+        <label title="새 AI 답변의 원문을 직접 바꿔. 백업 탭에서 되돌릴 수 있어."><input type="checkbox" data-key="applyToSource"> 저장된 원문 변경</label>
     </div>
 
     <p class="stf-notice" data-stf="legacy-warning" hidden>Word Filter가 켜져 있어 같은 규칙이 두 번 적용될 수 있습니다. 확장 관리에서 Word Filter를 꺼 주세요.</p>
@@ -96,7 +97,7 @@ const MANAGER_HTML = `
                 <button type="button" class="menu_button" data-stf="import">파일 선택</button>
             </div>
             <div class="stf-action">
-                <div><strong>원문 되돌리기</strong><p>“번역 전 원문”으로 지운 현재 채팅의 메시지를 원래 글로 되돌리고, 그 옵션을 끕니다. 직접 고친 메시지는 건너뜁니다.</p></div>
+                <div><strong>원문 되돌리기</strong><p>현재 채팅에서 변경한 원문을 복원하고 ‘저장된 원문 변경’을 꺼. 직접 고친 메시지는 건너뛰어.</p></div>
                 <button type="button" class="menu_button" data-stf="restore-source">되돌리기</button>
             </div>
             <div class="stf-action" data-stf="legacy-row" hidden>
@@ -170,8 +171,8 @@ function describe(settings) {
     return active === settings.rules.length ? `규칙 ${active}개` : `규칙 ${settings.rules.length}개 · ${active}개 사용 중`;
 }
 
-const SOURCE_MODE_CONFIRM = '새로 받는 AI 답변을 저장된 원문에서 바로 지웁니다. 번역 확장은 지워진 글을 번역하게 됩니다.\n\n'
-    + '원래 글은 메시지에 함께 저장되어, 백업 탭의 “원문 되돌리기”로 되돌릴 수 있습니다. 이미 받은 메시지는 바뀌지 않습니다.';
+const SOURCE_MODE_CONFIRM = '새 AI 답변의 저장된 원문과 현재 스와이프를 직접 바꿔. 원래 글은 백업 탭에서 복원할 수 있어.\n\n'
+    + 'LLM Translator에만 적용하려면 취소하고 ‘번역기에 보내는 내용’만 켜면 돼.';
 
 function bindToggles(root, getSettings, onChange) {
     for (const input of root.querySelectorAll('input[data-key]')) {
@@ -179,7 +180,7 @@ function bindToggles(root, getSettings, onChange) {
             const key = input.dataset.key;
             if (key === 'applyToSource' && input.checked) {
                 const { Popup } = SillyTavern.getContext();
-                const ok = await Popup.show.confirm('번역 전 원문에서 지우기', SOURCE_MODE_CONFIRM);
+                const ok = await Popup.show.confirm('저장된 원문 변경', SOURCE_MODE_CONFIRM);
                 if (!ok) {
                     input.checked = false;
                     return;
@@ -412,7 +413,7 @@ function createManagerView({ getSettings, getEngine, getLegacyRules, restoreSour
     });
     $('restore-source').addEventListener('click', async () => {
         const { Popup } = SillyTavern.getContext();
-        const ok = await Popup.show.confirm('원문 되돌리기', '현재 채팅에서 “번역 전 원문”으로 지운 메시지를 원래 글로 되돌립니다. 번역문은 다시 번역해야 반영됩니다.');
+        const ok = await Popup.show.confirm('원문 되돌리기', '현재 채팅의 원문을 복원할까? 기존 번역문과 ‘번역기에 보내는 내용’ 설정은 그대로 유지돼.');
         if (!ok) return;
         const result = await restoreSourceInChat();
         getSettings().applyToSource = false;

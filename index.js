@@ -8,7 +8,7 @@ import {
     normalizeSettings,
     rulesFromLegacy,
 } from './src/settings.js';
-import { applyToSource, restoreSource } from './src/source-filter.js';
+import { applyToSource, isFilteredSource, restoreSource } from './src/source-filter.js';
 import { mountUi } from './src/ui.js';
 
 const LOG_PREFIX = '[ST Filtering]';
@@ -170,13 +170,16 @@ globalThis.stFilteringInterceptor = async function stFilteringInterceptor(chat) 
     }
 };
 
-// ---------------------------------------------------------------------------
-// Source (optional, off by default): translators read the stored message, so
-// to have them translate filtered text the stored message itself is filtered.
-// MESSAGE_RECEIVED fires before CHARACTER_MESSAGE_RENDERED, where LLM
-// Translator and Interpres start auto-translation.
-// ---------------------------------------------------------------------------
+// Optional synchronous bridge for LLM Translator. Only return a string.
+// Do not mutate the live message, its swipes, or the translation metadata.
+globalThis.stFilteringForTranslation = function (text, message) {
+    if (!settings?.applyToTranslation || !isActive() || typeof text !== 'string') return text;
+    if (message?.is_user && !settings.includeUser) return text;
+    if (isFilteredSource(message)) return text;
+    return engine.applyMarkup(text, { includeCode: settings.includeCode }).text;
+};
 
+// Optional stored-source mode for extensions that cannot use the bridge.
 function filterSource(messageId, { redraw = false } = {}) {
     try {
         const current = getSettings();

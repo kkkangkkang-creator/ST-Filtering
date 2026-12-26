@@ -1,8 +1,8 @@
 # 필터링 (ST Filtering)
 
-AI 메시지의 글자·단어·문구를 지우거나 바꾸는 SillyTavern 확장입니다. 화면(번역문 포함)과 AI에게 보내는 내용에 모두 적용되며, 저장된 채팅 원문은 바꾸지 않습니다.
+AI 메시지의 글자·단어·문구를 지우거나 바꾸는 SillyTavern 확장입니다. 기본 설정에서는 화면과 생성·번역 요청에 적용하고 저장된 원문은 그대로 둬.
 
-A SillyTavern extension that deletes or replaces characters, words and phrases in AI messages — on screen (translations included) and in the prompt sent to the model — without ever changing the saved chat.
+A SillyTavern extension that deletes or replaces characters, words and phrases in AI messages — on screen (translations included) and in the prompt sent to the model — with the saved chat preserved by default.
 
 ## 설치
 
@@ -14,7 +14,7 @@ https://github.com/kkkangkkang-creator/ST-Filtering
 
 채팅 입력창 왼쪽 **요술봉 메뉴 → 필터링**을 누르면 규칙 관리 창이 열립니다. 확장(Extensions) 패널의 **필터링** 항목에서는 켜고 끄거나 같은 창을 열 수 있습니다.
 
-> **Word Filter에서 옮겨오는 경우:** 처음 켜면 Word Filter의 규칙을 자동으로 가져옵니다. 같은 규칙이 두 번 적용되지 않도록 Word Filter는 꺼 주세요. Word Filter의 "원문 저장 모드"로 이미 바뀐 채팅이 있다면, 끄기 전에 Word Filter에서 **원문 복원**을 먼저 해 두세요. 필터링은 원문을 바꾸지 않으므로 그 백업을 읽지 않습니다.
+> **Word Filter에서 옮겨오는 경우:** 처음 켜면 Word Filter의 규칙을 자동으로 가져옵니다. 같은 규칙이 두 번 적용되지 않도록 Word Filter는 꺼 주세요. Word Filter의 "원문 저장 모드"로 이미 바뀐 채팅이 있다면, 끄기 전에 Word Filter에서 **원문 복원**을 먼저 해 두세요. 필터링은 Word Filter의 원문 백업을 읽지 않아.
 
 ## 어디에 적용되나요
 
@@ -22,10 +22,10 @@ https://github.com/kkkangkkang-creator/ST-Filtering
 |---|---|
 | **화면** | 화면에 그려진 글자를 직접 필터합니다. 확장이 메시지 안에 그리는 번역문(LLM Translator, Interpres, 기본 번역)도 그대로 적용됩니다. 스트리밍 중인 글자, 스와이프, 번역 전환도 자동으로 따라갑니다. |
 | **AI에게 보내는 내용** | 생성 직전에 프롬프트에 들어가는 메시지만 필터합니다. 저장된 채팅은 그대로입니다. |
+| **번역기에 보내는 내용** (기본 켜짐) | LLM Translator · 개인화 1.8.0부터 번역할 본문과 `{{llmContext}}`에 포함된 참고 대화를 필터해. 원문과 스와이프는 그대로 둬. |
+| **저장된 원문 변경** (기존 ‘번역 전 원문’, 기본 꺼짐) | 새 AI 답변과 편집한 답변의 저장된 글을 직접 바꿔. 원문을 직접 읽는 다른 확장에도 영향이 있어. 현재 채팅은 백업 탭에서 원문을 되돌릴 수 있어. |
 
-| **번역 전 원문** (기본 꺼짐) | 새 AI 답변이 도착하자마자 저장된 원문에서 지웁니다. 번역 확장은 저장된 원문을 읽어 번역하므로, 영어 규칙으로 지운 표현이 번역문에도 나오지 않게 됩니다. 원래 글은 메시지에 함께 저장되고, 백업 탭의 **원문 되돌리기**로 현재 채팅을 되돌릴 수 있습니다. 이미 받은 메시지는 바뀌지 않으며, 메시지를 직접 고치면 고친 글을 새 원문으로 보고 다시 지웁니다. |
-
-셋은 따로 켜고 끌 수 있습니다. 화면 필터는 번역이 끝난 결과(한국어)에 적용되므로, 번역문에서 지우고 싶은 표현은 한국어 규칙으로 넣거나 **번역 전 원문**을 켜세요. 메시지 편집창, 복사 버튼, TTS는 저장된 원문을 사용하므로 필터가 적용되지 않습니다.
+요술봉 → 필터링 → 적용에서 네 항목을 따로 선택해. LLM Translator만 연동하려면 ‘저장된 원문 변경’을 끈 채 ‘번역기에 보내는 내용’을 켜면 돼. 두 옵션을 모두 켜도 이미 저장된 글에 같은 치환을 한 번 더 하지 않아. 내 메시지와 입력 번역에는 ‘유저 메시지에도 적용’을 켰을 때만 적용해. 이전에 저장한 번역문은 자동으로 덮어쓰지 않아.
 
 ## 규칙
 

@@ -194,3 +194,54 @@ test('"before translation" is off by default and leaves stored replies alone', a
     await context.eventSource.emit('message_received', 3, 'normal');
     assert.equal(chat[3].mes, '기계적인 대답');
 });
+
+test('translation applies to a copy and is independent of the generation and display switches', () => {
+    const settings = context.extensionSettings['st-filtering'];
+    const saved = { ...settings };
+    const filter = globalThis.stFilteringForTranslation;
+    const reply = chat[3];
+    const before = JSON.stringify(reply);
+    const toggle = document.querySelector('.stf-dialog input[data-key="applyToTranslation"]');
+    try {
+        assert.equal(toggle.checked, true);
+        settings.applyToDisplay = settings.applyToPrompt = false;
+        assert.equal(filter(reply.mes, reply), '대답');
+        assert.equal(JSON.stringify(reply), before);
+        assert.equal(filter('기계적인', reply), '');
+        assert.equal(filter('`기계적인`', reply), '`기계적인`');
+        assert.equal(filter(reply.mes, { is_user: true }), reply.mes);
+        settings.includeUser = true;
+        assert.equal(filter(reply.mes, { is_user: true }), '대답');
+        toggle.click();
+        assert.equal(filter(reply.mes, reply), reply.mes);
+        toggle.click();
+        settings.enabled = false;
+        assert.equal(filter(reply.mes, reply), reply.mes);
+    } finally {
+        Object.assign(settings, saved);
+    }
+});
+
+test('stored-source and translation switches never cascade two replacements', async () => {
+    const settings = context.extensionSettings['st-filtering'];
+    const saved = { ...settings };
+    const toggle = document.querySelector('.stf-dialog input[data-key="applyToTranslation"]');
+    const message = { mes: 'oak', swipes: ['oak'], swipe_id: 0, swipe_info: [{ extra: {} }] };
+    const id = chat.push(message) - 1;
+    try {
+        settings.rules = [{ find: 'oak', replace: 'birch' }, { find: 'birch', replace: 'elm' }];
+        settings.applyToSource = true;
+        toggle.click();
+        toggle.click();
+        await context.eventSource.emit('message_received', id, 'normal');
+        assert.equal(message.mes, 'birch');
+        assert.equal(globalThis.stFilteringForTranslation(message.mes, message), 'birch');
+        message.mes = 'birch tree';
+        assert.equal(globalThis.stFilteringForTranslation(message.mes, message), 'elm tree');
+    } finally {
+        chat.pop();
+        Object.assign(settings, saved);
+        toggle.click();
+        toggle.click();
+    }
+});
